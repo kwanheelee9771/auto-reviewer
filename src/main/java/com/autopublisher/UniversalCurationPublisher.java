@@ -244,6 +244,13 @@ public class UniversalCurationPublisher {
         // 2. [핵심 수정] 본문이 시작되기 전, 최상단에 굵고 명확하게 쿠팡 파트너스 대가성 문구 삽입
         if (isKorean) {
             md.append("> **이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.**\n\n");
+
+            if (!products.isEmpty()) {
+                Product topPick = products.get(0);
+                md.append("### ⚡ 바쁜 분들을 위한 오늘의 가성비 1순위 추천\n")
+                        .append("* **제품명:** ").append(topPick.name).append("\n")
+                        .append("* 👉 **[쿠팡에서 로켓배송 최저가 및 리뷰 바로 확인하기](").append(topPick.url).append(")**\n\n---\n\n");
+            }
         }
 
         md.append(content).append("\n\n---\n");
@@ -510,14 +517,31 @@ public class UniversalCurationPublisher {
 
     // --- [5] 메인 루프 (홀수일: 상품 큐레이션 / 짝수일: 정보성 가이드) ---
     public static void main(String[] args) {
+//        CategoryRule[] rules = {
+//                new CategoryRule("Air Purifier", "공기청정기", "100000", "filter", "diffuser", "humidifier", "heater"),
+//                new CategoryRule("Robot Vacuum Cleaner", "로봇청소기", "150000", "mop", "brush", "dust bag", "battery"),
+//                new CategoryRule("Smart Home Security Camera", "홈카메라", "35000", "bracket", "mount", "sd card", "cable"),
+//                new CategoryRule("Ergonomic Mechanical Keyboard", "기계식키보드", "50000", "keycap", "switch", "lube", "tester", "wrist rest", "pad", "mat", "organic", "yoga"),
+//                new CategoryRule("Automatic Pet Feeder", "자동급식기", "40000", "filter", "bowl", "mat", "desiccant"),
+//                new CategoryRule("Portable Power Station", "파워뱅크", "100000", "bag", "cover", "adapter", "cable"),
+//                new CategoryRule("Wireless CarPlay Adapter", "무선카플레이", "30000", "cable", "mount", "case")
+//        };
+
         CategoryRule[] rules = {
-                new CategoryRule("Air Purifier", "공기청정기", "100000", "filter", "diffuser", "humidifier", "heater"),
-                new CategoryRule("Robot Vacuum Cleaner", "로봇청소기", "150000", "mop", "brush", "dust bag", "battery"),
-                new CategoryRule("Smart Home Security Camera", "홈카메라", "35000", "bracket", "mount", "sd card", "cable"),
-                new CategoryRule("Ergonomic Mechanical Keyboard", "기계식키보드", "50000", "keycap", "switch", "lube", "tester", "wrist rest", "pad", "mat", "organic", "yoga"),
-                new CategoryRule("Automatic Pet Feeder", "자동급식기", "40000", "filter", "bowl", "mat", "desiccant"),
-                new CategoryRule("Portable Power Station", "파워뱅크", "100000", "bag", "cover", "adapter", "cable"),
-                new CategoryRule("Wireless CarPlay Adapter", "무선카플레이", "30000", "cable", "mount", "case")
+                // [1] 네이버 클릭 1위 효자 품목: 캠핑/차박/비상용 파워뱅크
+                new CategoryRule("Portable Power Station", "캠핑용 인산철 파워뱅크", "100000", "bag", "cover", "adapter", "cable"),
+                // [2] 네이버 구매의도 키워드: 차량용 무선 카플레이 / 안드로이드오토
+                new CategoryRule("Wireless CarPlay Adapter", "안드로이드오토 무선 카플레이 동글", "30000", "cable", "mount", "case"),
+                // [3] 구글 노출 1위 품목: 무선 로봇청소기
+                new CategoryRule("Robot Vacuum Cleaner", "올인원 로봇청소기", "150000", "mop", "brush", "dust bag", "battery"),
+                // [4] 네이버 특정 모델 유입 품목: 공기청정기
+                new CategoryRule("Air Purifier", "원룸 펫 공기청정기", "100000", "filter", "diffuser", "humidifier", "heater"),
+                // [5] 파워뱅크와 시너지 나는 고단가 직구/쿠팡 품목: 고출력 GaN 충전기 (대체 투입)
+                new CategoryRule("GaN Charger 100W", "접지형 100W 멀티 고속충전기", "30000", "cable", "case"),
+                // [6] 차박/캠핑 파워뱅크 연계 품목: 휴대용 모니터 (대체 투입)
+                new CategoryRule("Portable Monitor", "캠핑 노트북 듀얼 휴대용 모니터", "100000", "stand", "case", "film"),
+                // [7] 기존 유지: 대용량 자동급식기 (네이버 고노출 유지)
+                new CategoryRule("Automatic Pet Feeder", "스테인리스 대용량 자동급식기", "40000", "filter", "bowl", "mat", "desiccant")
         };
 
         try {
