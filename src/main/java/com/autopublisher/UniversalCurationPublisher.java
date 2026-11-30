@@ -140,6 +140,7 @@ public class UniversalCurationPublisher {
             params.put("min_sale_price", rule.minPriceKrw);
             params.put("tracking_id", ALI_TRACKING_ID);
             params.put("page_size", "20");
+            params.put("sort", "LAST_VOLUME_DESC");
 
             StringBuilder signStr = new StringBuilder(ALI_APP_SECRET);
             for (java.util.Map.Entry<String, String> entry : params.entrySet()) signStr.append(entry.getKey()).append(entry.getValue());
