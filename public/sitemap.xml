@@ -2,17 +2,32 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
   xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
+    <loc>https://tech-curator.info/posts/korea/2026-12-01-%EC%8A%A4%ED%85%8C%EC%9D%B8%EB%A6%AC%EC%8A%A4-%EB%8C%80%EC%9A%A9%EB%9F%89-%EC%9E%90%EB%8F%99%EA%B8%89%EC%8B%9D%EA%B8%B0/</loc>
+    <lastmod>2026-12-01T11:17:28+00:00</lastmod>
+  </url><url>
     <loc>https://tech-curator.info/categories/</loc>
-    <lastmod>2026-11-30T03:49:07+00:00</lastmod>
+    <lastmod>2026-12-01T11:17:28+00:00</lastmod>
+  </url><url>
+    <loc>https://tech-curator.info/categories/it/%EA%B0%80%EC%A0%84/</loc>
+    <lastmod>2026-12-01T11:17:28+00:00</lastmod>
   </url><url>
     <loc>https://tech-curator.info/posts/</loc>
-    <lastmod>2026-11-30T03:49:07+00:00</lastmod>
+    <lastmod>2026-12-01T11:17:28+00:00</lastmod>
   </url><url>
     <loc>https://tech-curator.info/tags/</loc>
-    <lastmod>2026-11-30T03:49:07+00:00</lastmod>
+    <lastmod>2026-12-01T11:17:28+00:00</lastmod>
   </url><url>
     <loc>https://tech-curator.info/</loc>
-    <lastmod>2026-11-30T03:49:07+00:00</lastmod>
+    <lastmod>2026-12-01T11:17:28+00:00</lastmod>
+  </url><url>
+    <loc>https://tech-curator.info/tags/%EB%A6%AC%EB%B7%B0/</loc>
+    <lastmod>2026-12-01T11:17:28+00:00</lastmod>
+  </url><url>
+    <loc>https://tech-curator.info/tags/%EC%8A%A4%ED%85%8C%EC%9D%B8%EB%A6%AC%EC%8A%A4-%EB%8C%80%EC%9A%A9%EB%9F%89-%EC%9E%90%EB%8F%99%EA%B8%89%EC%8B%9D%EA%B8%B0/</loc>
+    <lastmod>2026-12-01T11:17:28+00:00</lastmod>
+  </url><url>
+    <loc>https://tech-curator.info/tags/%EC%B6%94%EC%B2%9C/</loc>
+    <lastmod>2026-12-01T11:17:28+00:00</lastmod>
   </url><url>
     <loc>https://tech-curator.info/tags/%EA%B0%80%EC%9D%B4%EB%93%9C/</loc>
     <lastmod>2026-11-30T03:49:07+00:00</lastmod>
@@ -57,15 +72,6 @@
     <lastmod>2026-11-28T04:22:02+00:00</lastmod>
   </url><url>
     <loc>https://tech-curator.info/posts/korea/2026-11-27-%ED%99%88%EC%B9%B4%EB%A9%94%EB%9D%BC/</loc>
-    <lastmod>2026-11-27T04:37:22+00:00</lastmod>
-  </url><url>
-    <loc>https://tech-curator.info/categories/it/%EA%B0%80%EC%A0%84/</loc>
-    <lastmod>2026-11-27T04:37:22+00:00</lastmod>
-  </url><url>
-    <loc>https://tech-curator.info/tags/%EB%A6%AC%EB%B7%B0/</loc>
-    <lastmod>2026-11-27T04:37:22+00:00</lastmod>
-  </url><url>
-    <loc>https://tech-curator.info/tags/%EC%B6%94%EC%B2%9C/</loc>
     <lastmod>2026-11-27T04:37:22+00:00</lastmod>
   </url><url>
     <loc>https://tech-curator.info/tags/%ED%99%88%EC%B9%B4%EB%A9%94%EB%9D%BC/</loc>
