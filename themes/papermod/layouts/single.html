@@ -34,6 +34,19 @@
   {{- partial "toc.html" . }}
   {{- end }}
 
+  <!-- [1] 본문 시작 직전 상단 광고 -->
+  <div style="margin: 20px 0; text-align: center;">
+    <ins class="adsbygoogle"
+         style="display:block"
+         data-ad-client="ca-pub-XXXXXXXXXXXXXXXX"
+         data-ad-slot="상단광고슬롯번호"
+         data-ad-format="auto"
+         data-full-width-responsive="true"></ins>
+    <script>
+      (adsbygoogle = window.adsbygoogle || []).push({});
+    </script>
+  </div>
+
   {{- if .Content }}
   <div class="post-content md-content">
     {{- if not (.Param "disableAnchoredHeadings") }}
@@ -41,6 +54,19 @@
     {{- else }}{{ .Content }}{{ end }}
   </div>
   {{- end }}
+
+  <!-- [2] 본문 종료 직후 하단 광고 -->
+  <div style="margin: 30px 0; text-align: center;">
+    <ins class="adsbygoogle"
+         style="display:block"
+         data-ad-client="ca-pub-XXXXXXXXXXXXXXXX"
+         data-ad-slot="하단광고슬롯번호"
+         data-ad-format="auto"
+         data-full-width-responsive="true"></ins>
+    <script>
+      (adsbygoogle = window.adsbygoogle || []).push({});
+    </script>
+  </div>
 
   {{- partial "extend_post_content.html" . }}
 
