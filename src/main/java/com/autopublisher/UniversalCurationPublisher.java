@@ -17,14 +17,27 @@ import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Base64;
+import java.util.Comparator;
 import java.util.Date;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
+import java.util.stream.Collectors;
 
 public class UniversalCurationPublisher {
+
+    // =========================================================================
+    // [애드센스 승인 임시 스위치]
+    // true  : 승인 심사 모드 (100% 심층 정보성 가이드 발행 + 제휴 글 내부 링크 숨김)
+    // false : 일반 수익화 모드 (홀수일 큐레이션 / 짝수일 정보성 가이드 정상 가동)
+    // =========================================================================
+    public static final boolean ADSENSE_REVIEW_MODE = true;
+    private static final int RETENTION_DAYS = 7; // 최근 7일치 포스트만 유지
+    private static final Pattern DATE_PREFIX_PATTERN = Pattern.compile("^(\\d{4}-\\d{2}-\\d{2})-.*\\.md$");
 
     private static final String OPENAI_API_KEY = System.getenv("OPENAI_API_KEY");
     private static final String CP_ACCESS_KEY = System.getenv("COUPANG_ACCESS_KEY") != null ? System.getenv("COUPANG_ACCESS_KEY").trim() : "";
@@ -57,8 +70,115 @@ public class UniversalCurationPublisher {
         }
     }
 
+    // --- [0] 7일 경과 큐레이션 삭제 + 가이드 내부 링크(404) 자동 정리 및 승인 후 복구 ---
+    public static void cleanupOldPosts(int retentionDays) {
+        LocalDate cutoffDate = LocalDate.now().minusDays(retentionDays);
+        DateTimeFormatter formatter = DateTimeFormatter.ISO_LOCAL_DATE;
+        String[] targetRoots = {"posts", "content/posts"};
+
+        for (String rootName : targetRoots) {
+            Path rootPath = Paths.get(rootName);
+            if (!Files.exists(rootPath) || !Files.isDirectory(rootPath)) continue;
+
+            // 1. 7일 경과 구버전 큐레이션 파일 삭제 (-guide-는 영구 보존)
+            try (Stream<Path> paths = Files.walk(rootPath)) {
+                List<Path> filesToDelete = paths
+                        .filter(Files::isRegularFile)
+                        .filter(p -> p.toString().endsWith(".md"))
+                        .filter(p -> !p.getFileName().toString().equals("_index.md"))
+                        .filter(p -> !p.getFileName().toString().contains("-guide-"))
+                        .filter(p -> {
+                            Matcher matcher = DATE_PREFIX_PATTERN.matcher(p.getFileName().toString());
+                            if (matcher.matches()) {
+                                LocalDate fileDate = LocalDate.parse(matcher.group(1), formatter);
+                                return fileDate.isBefore(cutoffDate);
+                            }
+                            return false;
+                        })
+                        .sorted(Comparator.reverseOrder())
+                        .collect(Collectors.toList());
+
+                for (Path file : filesToDelete) {
+                    Files.deleteIfExists(file);
+                    System.out.println("🧹 [자동 정리] 7일 경과 구버전 큐레이션 삭제: " + file);
+                }
+            } catch (Exception e) {
+                System.out.println("⚠️ 구버전 포스트 정리 중 오류 (" + rootName + "): " + e.getMessage());
+            }
+
+            // 2. 남아 있는 정보성 가이드(-guide-) 하단 링크 정리 및 복구
+            repairGuideInternalLinks(rootPath);
+        }
+    }
+
+    private static void repairGuideInternalLinks(Path rootPath) {
+        Pattern postLinkPattern = Pattern.compile("\\(/posts/(korea|global)/([^/)]+)/\\)");
+        Pattern categoryLinkPattern = Pattern.compile("\\(/categories/(it-가전|tech-gadgets)/\\)");
+
+        try (Stream<Path> paths = Files.walk(rootPath)) {
+            List<Path> guideFiles = paths
+                    .filter(Files::isRegularFile)
+                    .filter(p -> p.getFileName().toString().endsWith(".md"))
+                    .filter(p -> p.getFileName().toString().contains("-guide-"))
+                    .collect(Collectors.toList());
+
+            for (Path guideFile : guideFiles) {
+                String original = new String(Files.readAllBytes(guideFile), StandardCharsets.UTF_8);
+                String updated = original;
+
+                if (ADSENSE_REVIEW_MODE) {
+                    // 승인 심사 중: 개별 제휴 글 링크를 카테고리 링크로 치환하여 404와 제휴 페이지 유입 동시 차단
+                    updated = updated.replaceAll("\\(/posts/korea/[^/)]+/\\)", "(/categories/it-가전/)");
+                    updated = updated.replaceAll("\\(/posts/global/[^/)]+/\\)", "(/categories/tech-gadgets/)");
+                } else {
+                    // 승인 완료 후 정상 운영:
+                    // (A) 기존 /posts/ 링크가 7일 경과로 삭제되었으면 같은 테마의 최신 큐레이션 글로 갱신
+                    Matcher mPost = postLinkPattern.matcher(updated);
+                    StringBuffer sbPost = new StringBuffer();
+                    while (mPost.find()) {
+                        String langFolder = mPost.group(1);
+                        String slug = mPost.group(2);
+                        Path linkedMd = rootPath.resolve(langFolder).resolve(slug + ".md");
+
+                        if (!Files.exists(linkedMd)) {
+                            String themeHint = slug.replaceFirst("^\\d{4}-\\d{2}-\\d{2}-", "").replace("-", " ");
+                            String replacementUrl = findExactCurationPostUrl(langFolder, themeHint);
+                            if (replacementUrl == null) {
+                                replacementUrl = langFolder.equals("korea") ? "/categories/it-가전/" : "/categories/tech-gadgets/";
+                            }
+                            mPost.appendReplacement(sbPost, "(" + Matcher.quoteReplacement(replacementUrl) + ")");
+                        }
+                    }
+                    mPost.appendTail(sbPost);
+                    updated = sbPost.toString();
+
+                    // (B) 심사 기간 중 /categories/로 임시 치환되었던 링크도 가이드 파일명의 주제를 읽어 최신 큐레이션 글로 복원
+                    Matcher mCat = categoryLinkPattern.matcher(updated);
+                    if (mCat.find()) {
+                        String langFolder = mCat.group(1).equals("it-가전") ? "korea" : "global";
+                        String guideThemeHint = guideFile.getFileName().toString()
+                                .replaceFirst("^\\d{4}-\\d{2}-\\d{2}-guide-", "")
+                                .replace(".md", "")
+                                .replace("-", " ");
+                        String latestUrl = findExactCurationPostUrl(langFolder, guideThemeHint);
+                        if (latestUrl != null) {
+                            updated = mCat.replaceAll("(" + Matcher.quoteReplacement(latestUrl) + ")");
+                        }
+                    }
+                }
+
+                if (!original.equals(updated)) {
+                    Files.write(guideFile, updated.getBytes(StandardCharsets.UTF_8));
+                    System.out.println("🔗 [링크 갱신 완료] " + guideFile.getFileName());
+                }
+            }
+        } catch (Exception e) {
+            System.out.println("⚠️ 가이드 내부 링크 정리 중 오류 (" + rootPath + "): " + e.getMessage());
+        }
+    }
+
     // --- [1] 쿠팡 파트너스 API (한국 타겟) ---
-    public static List<Product> searchCoupang(CategoryRule rule, int limit) { // 오타 수정 완료
+    public static List<Product> searchCoupang(CategoryRule rule, int limit) {
         List<Product> list = new ArrayList<>();
         if (CP_ACCESS_KEY.isEmpty() || CP_SECRET_KEY.isEmpty()) return list;
 
@@ -67,13 +187,10 @@ public class UniversalCurationPublisher {
             String path = "/v2/providers/affiliate_open_api/apis/openapi/products/search";
             String encodedKeyword = java.net.URLEncoder.encode(rule.keywordKr, "UTF-8").replace("+", "%20");
 
-            // [핵심 해결] 서명용(물음표 제외)과 통신용(물음표 포함) 문자열 분리
             String queryForHmac = "keyword=" + encodedKeyword + "&limit=" + limit;
             String queryForUrl = "?" + queryForHmac;
 
             String datetime = ZonedDateTime.now(ZoneId.of("UTC")).format(DateTimeFormatter.ofPattern("yyMMdd'T'HHmmss'Z'"));
-
-            // 암호를 만들 때는 '?'가 빠진 queryForHmac 결합
             String message = datetime + method + path + queryForHmac;
 
             SecretKeySpec secretKeySpec = new SecretKeySpec(CP_SECRET_KEY.getBytes("UTF-8"), "HmacSHA256");
@@ -89,7 +206,6 @@ public class UniversalCurationPublisher {
 
             String authorization = "CEA algorithm=HmacSHA256, access-key=" + CP_ACCESS_KEY + ", signed-date=" + datetime + ", signature=" + signature;
 
-            // 실제 통신을 보낼 때는 '?'가 포함된 queryForUrl 결합
             Request request = new Request.Builder()
                     .url("https://api-gateway.coupang.com" + path + queryForUrl)
                     .header("Authorization", authorization)
@@ -226,13 +342,10 @@ public class UniversalCurationPublisher {
         StringBuilder md = new StringBuilder();
         md.append("---\n");
 
-        // 1. [핵심 수정] 한국어 포스팅 제목에 (광고) 명시
         String engTitle = "Top 5 Best " + titleTopic + " for Desk Setup (2026 Buyer's Guide)";
         String korTitle = "[광고] 2026 가성비 " + titleTopic + " 추천 Top 5 비교 및 실사용 가이드";
 
         md.append("title: \"").append(isKorean ? korTitle : engTitle).append("\"\n");
-
-        //md.append("title: \"").append(isKorean ? "[광고] 가성비 최고! 추천 " + titleTopic + " Top 5" : "Top 5 Best " + titleTopic + " (Highly Recommended)").append("\"\n");
         md.append("date: ").append(dateFormatted).append("\n");
         md.append("categories: [\"").append(isKorean ? "IT/가전" : "Tech Gadgets").append("\"]\n");
         md.append("tags: [\"").append(titleTopic).append(isKorean ? "\", \"추천\", \"리뷰\"]\n" : "\", \"Review\", \"Best Deals\"]\n");
@@ -241,7 +354,6 @@ public class UniversalCurationPublisher {
         }
         md.append("---\n\n");
 
-        // 2. [핵심 수정] 본문이 시작되기 전, 최상단에 굵고 명확하게 쿠팡 파트너스 대가성 문구 삽입
         if (isKorean) {
             md.append("> **이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.**\n\n");
 
@@ -263,7 +375,6 @@ public class UniversalCurationPublisher {
             md.append("👉 **[").append(isKorean ? p.source + "에서 현재 가격 확인하기" : "Check Current Price on " + p.source).append("](").append(p.url).append(")**\n\n");
         }
 
-        // 3. 하단 글로벌(알리)용 문구 유지 (한국어는 상단에 명시했으므로 글로벌만 출력)
         md.append("---\n<br>");
         if (!isKorean) {
             md.append("<span style='font-size:12px; color:#888;'>*Disclosure: This post contains affiliate links. We may earn a commission at no extra cost to you.</span>\n");
@@ -278,25 +389,28 @@ public class UniversalCurationPublisher {
         System.out.println("✅ 저장 완료 (" + folderName + "): " + filePath.toAbsolutePath());
     }
 
-    // --- [3-B 신규] AI 정보성 해결 가이드 작성 (서치콘솔 기회 키워드 전용) ---
+    // --- [3-B] AI 정보성 해결 가이드 작성 (애드센스 통과용 고밀도 스펙/트러블슈팅 강화) ---
     public static String generateAiInfoGuide(String targetKeyword, boolean isKorean) throws Exception {
         StringBuilder prompt = new StringBuilder();
         if (isKorean) {
-            prompt.append("당신은 IT/테크 실무 엔지니어이자 파워유저입니다. 다음 검색 키워드에 대해 독자의 가려운 곳을 긁어주는 깊이 있는 문제 해결/사용 꿀팁 가이드를 마크다운으로 작성하세요.\n\n")
+            prompt.append("당신은 10년 경력의 IT/테크 실무 엔지니어이자 하드웨어 리뷰어입니다. 다음 검색 키워드에 대해 독자의 문제를 실질적으로 해결하는 심층 기술 가이드를 마크다운으로 작성하세요.\n\n")
                     .append("타겟 검색어: ").append(targetKeyword).append("\n\n")
                     .append("[작성 지침]\n")
                     .append("- 기준 연도: 반드시 2026년 기준 최신 OS/하드웨어 환경 기준으로 작성할 것.\n")
-                    .append("- 구성: 1. 문제 원인 및 증상 요약 / 2. 단계별 해결 방법 (Step-by-Step 실전 팁) / 3. 실패 시 대안 및 추가 팁\n")
-                    .append("- 톤앤매너: 군더더기 없이 명확하고 실용적인 테크 블로그 스타일\n")
+                    .append("- 외부 쇼핑몰(쿠팡, 알리 등) 구매 링크나 특정 브랜드 홍보 문구는 절대 넣지 말 것.\n")
+                    .append("- 구성: 1. 핵심 원인 및 증상 진단 요약 / 2. 핵심 스펙 및 정상 동작 기준 비교표(반드시 Markdown 표 1개 이상 포함) / 3. 단계별 자가 해결 방법(전압, W, 규격 등 구체적 수치 포함) / 4. 예방 및 장기 관리 팁\n")
+                    .append("- 분량: 공백 포함 최소 2,200자 이상으로 깊이 있게 작성할 것.\n")
+                    .append("- 톤앤매너: 군더더기 없이 명확하고 실용적인 엔지니어링 블로그 스타일\n")
                     .append("- 언어: 100% 자연스러운 한국어");
         } else {
-            prompt.append("You are an experienced IT hardware and tech support expert. Write an authoritative, step-by-step troubleshooting or optimization guide in Markdown based on the keyword below.\n\n")
+            prompt.append("You are a senior IT hardware engineer and tech support specialist. Write an authoritative, in-depth troubleshooting and optimization guide in Markdown based on the keyword below.\n\n")
                     .append("Target Keyword: ").append(targetKeyword).append("\n\n")
                     .append("[STRICT GUIDELINES]\n")
-                    .append("1. STRUCTURE: Quick summary -> Step-by-step actionable walkthrough -> Alternative tips.\n")
-                    .append("2. HARDWARE / TECH FOCUSED: Keep it strictly practical, zero fluff. No unrelated wellness or diet talk.\n")
-                    .append("3. CURRENT YEAR: Strictly 2026.\n")
-                    .append("4. Language: Natural, technical English.");
+                    .append("1. STRUCTURE: Root cause summary -> Technical spec & threshold comparison table (must include at least one Markdown table) -> Step-by-step actionable diagnostics with concrete metrics (voltage, wattage, protocols) -> Preventive maintenance.\n")
+                    .append("2. NO AFFILIATE / PROMO CONTENT: Do not include shopping links or sales pitches.\n")
+                    .append("3. HARDWARE / TECH FOCUSED: Keep it strictly practical, zero fluff. No unrelated wellness or diet talk.\n")
+                    .append("4. CURRENT YEAR: Strictly 2026. Minimum 1,200 words.\n")
+                    .append("5. Language: Natural, technical English.");
         }
 
         JsonObject message = new JsonObject();
@@ -307,7 +421,7 @@ public class UniversalCurationPublisher {
         messages.add(message);
 
         JsonObject jsonBody = new JsonObject();
-        jsonBody.addProperty("model", "gpt-4o-mini");
+        jsonBody.addProperty("model", "gpt-4o");
         jsonBody.addProperty("temperature", 0.3);
         jsonBody.add("messages", messages);
 
@@ -324,7 +438,7 @@ public class UniversalCurationPublisher {
         }
     }
 
-    // --- [4-B 신규] 마크다운 파일 저장: 정보성 가이드 (내부 링크 포함) ---
+    // --- [4-B] 마크다운 파일 저장: 정보성 가이드 ---
     public static void saveInfoGuideMarkdown(String targetKeyword, String content, String folderName, boolean isKorean, String baseTheme) throws Exception {
         Date now = new Date();
         String dateFormatted = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX").format(now);
@@ -333,7 +447,6 @@ public class UniversalCurationPublisher {
         StringBuilder md = new StringBuilder();
         md.append("---\n");
 
-        // 네이버 검색 결과 노출 시 클릭률(CTR)을 높이는 실용형 제목
         String title = isKorean
                 ? targetKeyword + " 자가 해결 및 관리 가이드 (2026)"
                 : "How to Fix & Optimize " + targetKeyword + " (2026 Practical Guide)";
@@ -341,31 +454,34 @@ public class UniversalCurationPublisher {
         md.append("title: \"").append(title).append("\"\n");
         md.append("date: ").append(dateFormatted).append("\n");
         md.append("categories: [\"").append(isKorean ? "테크 팁" : "Tech Tips").append("\"]\n");
-        md.append("tags: [\"").append(targetKeyword).append(isKorean ? "\", \"가이드\", \"해결방법\"]\n" : "\", \"Guide\", \"Troubleshooting\"]\n");
+        // [개선] 긴 검색어 전체를 태그로 넣지 않고 고정 핵심 태그 2개만 부여해 사이트맵/태그 폭발 방지
+        md.append("tags: [").append(isKorean ? "\"가이드\", \"해결방법\"" : "\"Guide\", \"Troubleshooting\"").append("]\n");
         md.append("---\n\n");
 
         md.append(content).append("\n\n---\n");
 
-        // [내부 링크 생성]
-        String exactPostUrl = findExactCurationPostUrl(folderName, baseTheme);
+        // [애드센스 승인 모드일 때는 제휴 큐레이션 글로 유도하는 하단 내부 링크를 숨김]
+        if (!ADSENSE_REVIEW_MODE) {
+            String exactPostUrl = findExactCurationPostUrl(folderName, baseTheme);
 
-        if (isKorean) {
-            md.append("### 📌 함께 보면 좋은 추천 장비 가이드\n\n");
-            if (exactPostUrl != null) {
-                md.append("> ").append(baseTheme).append(" 교체나 신규 구매를 고민 중이시라면 실사용 성능이 검증된 인기 모델을 확인해 보세요.\n\n")
-                        .append("👉 **[2026 실사용 기준 ").append(baseTheme).append(" 추천 비교 가이드](").append(exactPostUrl).append(")**\n\n");
+            if (isKorean) {
+                md.append("### 📌 함께 보면 좋은 추천 장비 가이드\n\n");
+                if (exactPostUrl != null) {
+                    md.append("> ").append(baseTheme).append(" 교체나 신규 구매를 고민 중이시라면 실사용 성능이 검증된 인기 모델을 확인해 보세요.\n\n")
+                            .append("👉 **[2026 실사용 기준 ").append(baseTheme).append(" 추천 비교 가이드](").append(exactPostUrl).append(")**\n\n");
+                } else {
+                    md.append("> 가성비와 실사용 평가를 종합한 최신 IT/가전 기기 비교 정보는 아래 카테고리에서 확인하실 수 있습니다.\n\n")
+                            .append("👉 **[IT/가전 추천 가이드 전체 모음 보러가기](/categories/it-가전/)**\n\n");
+                }
             } else {
-                md.append("> 가성비와 실사용 평가를 종합한 최신 IT/가전 기기 비교 정보는 아래 카테고리에서 확인하실 수 있습니다.\n\n")
-                        .append("👉 **[IT/가전 추천 가이드 전체 모음 보러가기](/categories/it-가전/)**\n\n");
-            }
-        } else {
-            md.append("### 📌 Related Tech Recommendations\n\n");
-            if (exactPostUrl != null) {
-                md.append("> Upgrading your setup? Check out our latest hands-on comparison and verified selections:\n\n")
-                        .append("👉 **[Check Out Related Tech Gear Top 5 Buyer's Guide](").append(exactPostUrl).append(")**\n\n");
-            } else {
-                md.append("> Looking for reliable gear? Explore our curated tech reviews and buyer's guides:\n\n")
-                        .append("👉 **[Explore Tech Gadgets Buyer's Guides](/categories/tech-gadgets/)**\n\n");
+                md.append("### 📌 Related Tech Recommendations\n\n");
+                if (exactPostUrl != null) {
+                    md.append("> Upgrading your setup? Check out our latest hands-on comparison and verified selections:\n\n")
+                            .append("👉 **[Check Out Related Tech Gear Top 5 Buyer's Guide](").append(exactPostUrl).append(")**\n\n");
+                } else {
+                    md.append("> Looking for reliable gear? Explore our curated tech reviews and buyer's guides:\n\n")
+                            .append("👉 **[Explore Tech Gadgets Buyer's Guides](/categories/tech-gadgets/)**\n\n");
+                }
             }
         }
 
@@ -378,10 +494,6 @@ public class UniversalCurationPublisher {
         System.out.println("✅ [정보성 가이드 저장 완료] (" + folderName + "): " + filePath.toAbsolutePath());
     }
 
-    /**
-     * posts 또는 content/posts 디렉터리를 스캔하여
-     * 테마 관련 글을 매칭. 서치콘솔의 롱테일 키워드 대응.
-     */
     private static String findExactCurationPostUrl(String folderName, String theme) {
         try {
             File dir = new File("content/posts/" + folderName);
@@ -411,11 +523,9 @@ public class UniversalCurationPublisher {
 
             Arrays.sort(files, (f1, f2) -> f2.getName().compareTo(f1.getName()));
 
-            // [핵심 개선] 롱테일 키워드(예: "best healthy keyboard under 1000")를 단어 단위로 쪼갬
             String[] tokens = theme.toLowerCase().split("[^a-z0-9가-힣]+");
             List<String> coreWords = new ArrayList<>();
             for (String t : tokens) {
-                // 불용어 제외 및 유의미한 길이(2글자 이상)의 핵심어만 추출
                 if (t.length() >= 3 && !t.matches("best|top|under|guide|tips|solve|2026|how|the|and|for")) {
                     coreWords.add(t);
                 }
@@ -423,8 +533,6 @@ public class UniversalCurationPublisher {
 
             for (File file : files) {
                 String cleanFileName = file.getName().toLowerCase().replaceAll("[^a-z0-9가-힣]", "");
-
-                // 파일명이 추출한 핵심 단어 중 하나라도 포함하고 있는지 검사 (예: "keyboard" 포함 여부)
                 for (String word : coreWords) {
                     if (cleanFileName.contains(word)) {
                         String slug = file.getName().substring(0, file.getName().lastIndexOf(".md"));
@@ -444,9 +552,6 @@ public class UniversalCurationPublisher {
         return null;
     }
 
-    /**
-     * posts 폴더를 직접 스캔하여 해당 테마와 일치하는 가장 최신의 기존 큐레이션 포스트 URL을 반환
-     */
     private static String findLatestCurationPostUrl(String folderName, String theme) {
         try {
             File dir = new File("posts/" + folderName);
@@ -456,7 +561,6 @@ public class UniversalCurationPublisher {
 
             String safeTheme = theme.toLowerCase().replaceAll("[^a-z0-9가-힣]", "");
 
-            // 1. 해당 테마 단어가 포함되어 있고, 가이드(-guide-)가 아닌 큐레이션 파일만 필터링
             File[] matchingFiles = dir.listFiles((d, name) -> {
                 String lower = name.toLowerCase();
                 String cleanName = lower.replaceAll("[^a-z0-9가-힣]", "");
@@ -464,28 +568,18 @@ public class UniversalCurationPublisher {
             });
 
             if (matchingFiles != null && matchingFiles.length > 0) {
-                // 파일명이 'yyyy-MM-dd-...' 형식이므로 역순 정렬 시 가장 최근 날짜 파일이 맨 앞으로 옴
                 Arrays.sort(matchingFiles, (f1, f2) -> f2.getName().compareTo(f1.getName()));
-
                 String latestFileName = matchingFiles[0].getName();
-                // 확장자 .md 제거하여 포스트 슬러그 생성
                 String slug = latestFileName.substring(0, latestFileName.lastIndexOf(".md"));
-
-                // 정적 사이트 제너레이터(Hugo, Jekyll 등)의 퍼머링크 구조에 맞춤 (/posts/폴더명/슬러그/)
                 return "/posts/" + folderName + "/" + slug + "/";
             }
         } catch (Exception e) {
             System.out.println("⚠️ 기존 큐레이션 포스트 탐색 실패: " + e.getMessage());
         }
 
-        // 이전 발행 글이 없을 경우 카테고리 목록으로 안전 폴백
         return "/posts/" + folderName + "/";
     }
 
-    /**
-     * 기존에 발행된 정보성 가이드(-guide-) 파일명들을 뒤져서
-     * 해당 키워드로 이미 작성된 글이 있는지 검사
-     */
     private static boolean isKeywordAlreadyPublished(String keyword) {
         String safeName = keyword.toLowerCase().replaceAll("[^a-z0-9가-힣]", "");
         if (safeName.length() < 3) return false;
@@ -506,7 +600,7 @@ public class UniversalCurationPublisher {
                     for (File f : files) {
                         String cleanFileName = f.getName().toLowerCase().replaceAll("[^a-z0-9가-힣]", "");
                         if (cleanFileName.contains(safeName)) {
-                            return true; // 이미 발행된 키워드
+                            return true;
                         }
                     }
                 }
@@ -515,47 +609,29 @@ public class UniversalCurationPublisher {
         return false;
     }
 
-    // --- [5] 메인 루프 (홀수일: 상품 큐레이션 / 짝수일: 정보성 가이드) ---
+    // --- [5] 메인 루프 ---
     public static void main(String[] args) {
-//        CategoryRule[] rules = {
-//                new CategoryRule("Air Purifier", "공기청정기", "100000", "filter", "diffuser", "humidifier", "heater"),
-//                new CategoryRule("Robot Vacuum Cleaner", "로봇청소기", "150000", "mop", "brush", "dust bag", "battery"),
-//                new CategoryRule("Smart Home Security Camera", "홈카메라", "35000", "bracket", "mount", "sd card", "cable"),
-//                new CategoryRule("Ergonomic Mechanical Keyboard", "기계식키보드", "50000", "keycap", "switch", "lube", "tester", "wrist rest", "pad", "mat", "organic", "yoga"),
-//                new CategoryRule("Automatic Pet Feeder", "자동급식기", "40000", "filter", "bowl", "mat", "desiccant"),
-//                new CategoryRule("Portable Power Station", "파워뱅크", "100000", "bag", "cover", "adapter", "cable"),
-//                new CategoryRule("Wireless CarPlay Adapter", "무선카플레이", "30000", "cable", "mount", "case")
-//        };
-
         CategoryRule[] rules = {
-                // [1] 네이버 클릭 1위 효자 품목: 캠핑/차박/비상용 파워뱅크
                 new CategoryRule("Portable Power Station", "캠핑용 인산철 파워뱅크", "100000", "bag", "cover", "adapter", "cable"),
-                // [2] 네이버 구매의도 키워드: 차량용 무선 카플레이 / 안드로이드오토
                 new CategoryRule("Wireless CarPlay Adapter", "안드로이드오토 무선 카플레이 동글", "30000", "cable", "mount", "case"),
-                // [3] 구글 노출 1위 품목: 무선 로봇청소기
                 new CategoryRule("Robot Vacuum Cleaner", "올인원 로봇청소기", "150000", "mop", "brush", "dust bag", "battery"),
-                // [4] 네이버 특정 모델 유입 품목: 공기청정기
                 new CategoryRule("Air Purifier", "원룸 펫 공기청정기", "100000", "filter", "diffuser", "humidifier", "heater"),
-                // [5] 파워뱅크와 시너지 나는 고단가 직구/쿠팡 품목: 고출력 GaN 충전기 (대체 투입)
                 new CategoryRule("GaN Charger 100W", "접지형 100W 멀티 고속충전기", "30000", "cable", "case"),
-                // [6] 차박/캠핑 파워뱅크 연계 품목: 휴대용 모니터 (대체 투입)
                 new CategoryRule("Portable Monitor", "캠핑 노트북 듀얼 휴대용 모니터", "100000", "stand", "case", "film"),
-                // [7] 기존 유지: 대용량 자동급식기 (네이버 고노출 유지)
                 new CategoryRule("Automatic Pet Feeder", "스테인리스 대용량 자동급식기", "40000", "filter", "bowl", "mat", "desiccant")
         };
 
         try {
-            int dayOfYear = LocalDate.now().getDayOfYear();
+            // [1단계] 최근 7일 이내 글만 남기고 구버전/중복 포스트 일괄 삭제 (사이트맵 자동 정리 연동)
+            cleanupOldPosts(RETENTION_DAYS);
 
-            // [해결] if-else 공통 상단으로 선언을 올려서 양쪽 블록 모두 참조 가능하게 만듦
+            int dayOfYear = LocalDate.now().getDayOfYear();
             CategoryRule todayRule = rules[dayOfYear % rules.length];
 
-            boolean isInfoDay = (dayOfYear % 2 == 0); // 짝수일: 정보성 / 홀수일: 큐레이션
-            //isInfoDay = true;
+            // [2단계] 애드센스 승인 모드(true)일 때는 매일 100% 정보성 가이드만 발행
+            boolean isInfoDay = ADSENSE_REVIEW_MODE || (dayOfYear % 2 == 0);
+
             if (isInfoDay) {
-                // ==========================================
-                // [정보성 문제 해결 가이드 발행]
-                // ==========================================
                 DayOfWeek dayOfWeek = LocalDate.now().getDayOfWeek();
                 boolean isSearchConsoleDay = (dayOfWeek == DayOfWeek.TUESDAY || dayOfWeek == DayOfWeek.SATURDAY);
 
@@ -576,7 +652,6 @@ public class UniversalCurationPublisher {
                     }
                 }
 
-                // 글로벌 키워드가 없으면 오늘의 영문 룰로 대체
                 if (globalKeyword == null) {
                     globalKeyword = todayRule.keyword;
                 }
@@ -585,15 +660,12 @@ public class UniversalCurationPublisher {
                 String globalReview = generateAiInfoGuide(globalKeyword, false);
                 saveInfoGuideMarkdown(globalKeyword, globalReview, "global", false, globalKeyword);
 
-                // 2. 국내(Korea) 정보성 가이드 발행 (네이버 고노출 트래픽 흡수)
+                // 2. 국내(Korea) 정보성 가이드 발행
                 String koreaKeyword = todayRule.keywordKr + " 고장 증상 해결 및 관리 팁";
                 String koreaReview = generateAiInfoGuide(koreaKeyword, true);
                 saveInfoGuideMarkdown(koreaKeyword, koreaReview, "korea", true, todayRule.keywordKr);
 
             } else {
-                // ==========================================
-                // [월/수/금/일/홀수일] 쿠팡 & 알리 큐레이션 글 발행
-                // ==========================================
                 System.out.println("🛍️ [오늘은 상품 큐레이션 발행일] 테마: " + todayRule.keyword + " / " + todayRule.keywordKr);
 
                 // 1. 글로벌 (알리)

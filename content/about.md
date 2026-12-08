@@ -10,3 +10,5 @@ We are a team of tech enthusiasts dedicated to finding the best gadgets, smart h
 We focus on quality, affordability, and practical use cases to help you make the smartest purchasing decisions.
 
 Thanks for visiting!
+
+* **운영 및 제휴 문의:** `curation-tech@gmail.com`

@@ -1,10 +1,11 @@
 baseURL = "https://tech-curator.info/"
 languageCode = 'ko-kr'
 title = '가성비 큐레이션 Lab'
-theme = 'papermod' # 이 줄을 추가
+theme = 'papermod'
 
 [params]
-description = "알리익스프레스 및 실시간 데이터 기반 스마트 가전 및 제품 큐레이션"
+description = "실시간 데이터 기반 스마트 가전 및 IT 하드웨어 분석·가이드"
+adsenseReviewMode = true  # 애드센스 승인 완료 후 false로 변경
 
 [menu]
 [[menu.main]]
@@ -14,22 +15,28 @@ url = "/about/"
 weight = 10
 
 [[menu.main]]
-identifier = "disclaimer"
-name = "Disclaimer"
-url = "/disclaimer/"
-weight = 20
-
-[[menu.main]]
 identifier = "categories"
 name = "Categories"
 url = "/categories/"
+weight = 20
+
+[[menu.main]]
+identifier = "privacy"
+name = "Privacy"
+url = "/privacy/"
 weight = 30
+
+[[menu.main]]
+identifier = "disclaimer"
+name = "Disclaimer"
+url = "/disclaimer/"
+weight = 50
 
 [markup]
 [markup.goldmark]
 [markup.goldmark.renderer]
 unsafe = true
 
+# 태그(tags) 1회성 페이지가 sitemap.xml에 수십 개씩 쌓이는 것을 원천 차단
 [taxonomies]
 category = "categories"
-tag = "tags"
