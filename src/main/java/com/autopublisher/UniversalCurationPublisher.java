@@ -113,7 +113,8 @@ public class UniversalCurationPublisher {
 
     private static void repairGuideInternalLinks(Path rootPath) {
         Pattern postLinkPattern = Pattern.compile("\\(/posts/(korea|global)/([^/)]+)/\\)");
-        Pattern categoryLinkPattern = Pattern.compile("\\(/categories/(it-가전|tech-gadgets)/\\)");
+        // [수정] it-가전 -> it/가전
+        Pattern categoryLinkPattern = Pattern.compile("\\(/categories/(it/가전|tech-gadgets)/\\)");
 
         try (Stream<Path> paths = Files.walk(rootPath)) {
             List<Path> guideFiles = paths
@@ -127,12 +128,10 @@ public class UniversalCurationPublisher {
                 String updated = original;
 
                 if (ADSENSE_REVIEW_MODE) {
-                    // 승인 심사 중: 개별 제휴 글 링크를 카테고리 링크로 치환하여 404와 제휴 페이지 유입 동시 차단
-                    updated = updated.replaceAll("\\(/posts/korea/[^/)]+/\\)", "(/categories/it-가전/)");
+                    // [수정] /categories/it-가전/ -> /categories/it/가전/
+                    updated = updated.replaceAll("\\(/posts/korea/[^/)]+/\\)", "(/categories/it/가전/)");
                     updated = updated.replaceAll("\\(/posts/global/[^/)]+/\\)", "(/categories/tech-gadgets/)");
                 } else {
-                    // 승인 완료 후 정상 운영:
-                    // (A) 기존 /posts/ 링크가 7일 경과로 삭제되었으면 같은 테마의 최신 큐레이션 글로 갱신
                     Matcher mPost = postLinkPattern.matcher(updated);
                     StringBuffer sbPost = new StringBuffer();
                     while (mPost.find()) {
@@ -144,7 +143,8 @@ public class UniversalCurationPublisher {
                             String themeHint = slug.replaceFirst("^\\d{4}-\\d{2}-\\d{2}-", "").replace("-", " ");
                             String replacementUrl = findExactCurationPostUrl(langFolder, themeHint);
                             if (replacementUrl == null) {
-                                replacementUrl = langFolder.equals("korea") ? "/categories/it-가전/" : "/categories/tech-gadgets/";
+                                // [수정] /categories/it-가전/ -> /categories/it/가전/
+                                replacementUrl = langFolder.equals("korea") ? "/categories/it/가전/" : "/categories/tech-gadgets/";
                             }
                             mPost.appendReplacement(sbPost, "(" + Matcher.quoteReplacement(replacementUrl) + ")");
                         }
@@ -152,10 +152,10 @@ public class UniversalCurationPublisher {
                     mPost.appendTail(sbPost);
                     updated = sbPost.toString();
 
-                    // (B) 심사 기간 중 /categories/로 임시 치환되었던 링크도 가이드 파일명의 주제를 읽어 최신 큐레이션 글로 복원
                     Matcher mCat = categoryLinkPattern.matcher(updated);
                     if (mCat.find()) {
-                        String langFolder = mCat.group(1).equals("it-가전") ? "korea" : "global";
+                        // [수정] it-가전 -> it/가전
+                        String langFolder = mCat.group(1).equals("it/가전") ? "korea" : "global";
                         String guideThemeHint = guideFile.getFileName().toString()
                                 .replaceFirst("^\\d{4}-\\d{2}-\\d{2}-guide-", "")
                                 .replace(".md", "")
@@ -471,7 +471,7 @@ public class UniversalCurationPublisher {
                             .append("👉 **[2026 실사용 기준 ").append(baseTheme).append(" 추천 비교 가이드](").append(exactPostUrl).append(")**\n\n");
                 } else {
                     md.append("> 가성비와 실사용 평가를 종합한 최신 IT/가전 기기 비교 정보는 아래 카테고리에서 확인하실 수 있습니다.\n\n")
-                            .append("👉 **[IT/가전 추천 가이드 전체 모음 보러가기](/categories/it-가전/)**\n\n");
+                            .append("👉 **[IT/가전 추천 가이드 전체 모음 보러가기](/categories/it/가전/)**\n\n");
                 }
             } else {
                 md.append("### 📌 Related Tech Recommendations\n\n");
