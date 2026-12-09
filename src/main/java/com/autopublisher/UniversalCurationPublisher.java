@@ -45,6 +45,7 @@ public class UniversalCurationPublisher {
     private static final String ALI_APP_KEY = System.getenv("ALI_APP_KEY") != null ? System.getenv("ALI_APP_KEY").trim() : "";
     private static final String ALI_APP_SECRET = System.getenv("ALI_APP_SECRET") != null ? System.getenv("ALI_APP_SECRET").trim() : "";
     private static final String ALI_TRACKING_ID = System.getenv("ALI_TRACKING_ID") != null ? System.getenv("ALI_TRACKING_ID").trim() : "";
+    private static final String PIXABAY_API_KEY = System.getenv("PIXABAY_API_KEY") != null ? System.getenv("PIXABAY_API_KEY").trim() : "";
 
     private static final OkHttpClient client = new OkHttpClient.Builder()
             .connectTimeout(30, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).writeTimeout(60, TimeUnit.SECONDS).build();
@@ -439,10 +440,33 @@ public class UniversalCurationPublisher {
     }
 
     // --- [4-B] 마크다운 파일 저장: 정보성 가이드 ---
-    public static void saveInfoGuideMarkdown(String targetKeyword, String content, String folderName, boolean isKorean, String baseTheme) throws Exception {
+    public static void saveInfoGuideMarkdown(String targetKeyword, String content, String folderName, boolean isKorean, String baseTheme, String englishKeyword) throws Exception {
         Date now = new Date();
         String dateFormatted = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX").format(now);
         String fileDatePrefix = new SimpleDateFormat("yyyy-MM-dd").format(now);
+        String safeName = targetKeyword.toLowerCase().replaceAll("[^a-z0-9가-힣]", "-").replaceAll("-+", "-");
+
+        // 픽사베이 이미지 최대 2장 다운로드 (파일명 충돌 방지를 위해 folderName 포함)
+        List<String> images = downloadPixabayImages(englishKeyword, fileDatePrefix + "-" + folderName + "-" + safeName, 2);
+
+        // 본문의 '## ' 소제목 섹션 끝에 다운로드한 이미지를 1장씩 자동 배치
+        String enrichedContent = content;
+        if (!images.isEmpty()) {
+            String[] sections = enrichedContent.split("(?=\\n## )");
+            StringBuilder sb = new StringBuilder();
+            int imgIdx = 0;
+            for (int i = 0; i < sections.length; i++) {
+                sb.append(sections[i]);
+                if ((i == 1 || i == 3) && imgIdx < images.size()) {
+                    sb.append("\n\n![")
+                            .append(targetKeyword)
+                            .append("](")
+                            .append(images.get(imgIdx++))
+                            .append(")\n");
+                }
+            }
+            enrichedContent = sb.toString();
+        }
 
         StringBuilder md = new StringBuilder();
         md.append("---\n");
@@ -454,14 +478,18 @@ public class UniversalCurationPublisher {
         md.append("title: \"").append(title).append("\"\n");
         md.append("date: ").append(dateFormatted).append("\n");
         md.append("categories: [\"").append(isKorean ? "테크 팁" : "Tech Tips").append("\"]\n");
-        // [개선] 긴 검색어 전체를 태그로 넣지 않고 고정 핵심 태그 2개만 부여해 사이트맵/태그 폭발 방지
         md.append("tags: [").append(isKorean ? "\"가이드\", \"해결방법\"" : "\"Guide\", \"Troubleshooting\"").append("]\n");
+        if (!images.isEmpty()) {
+            md.append("cover:\n  image: \"").append(images.get(0)).append("\"\n");
+        }
         md.append("---\n\n");
 
-        md.append(content).append("\n\n---\n");
+        // [수정 1] 원본 content 대신 이미지가 삽입된 enrichedContent 사용
+        md.append(enrichedContent).append("\n");
 
-        // [애드센스 승인 모드일 때는 제휴 큐레이션 글로 유도하는 하단 내부 링크를 숨김]
+        // [수정 2] 승인 모드가 아닐 때만 하단 구분선(---)과 추천 장비 블록 출력
         if (!ADSENSE_REVIEW_MODE) {
+            md.append("\n---\n");
             String exactPostUrl = findExactCurationPostUrl(folderName, baseTheme);
 
             if (isKorean) {
@@ -488,7 +516,7 @@ public class UniversalCurationPublisher {
         File dir = new File("posts/" + folderName);
         if (!dir.exists()) dir.mkdirs();
 
-        String safeName = targetKeyword.toLowerCase().replaceAll("[^a-z0-9가-힣]", "-").replaceAll("-+", "-");
+        // [수정 3] 상단에서 이미 선언한 safeName 그대로 재사용 (중복 선언 제거)
         Path filePath = Paths.get("posts/" + folderName, fileDatePrefix + "-guide-" + safeName + ".md");
         Files.write(filePath, md.toString().getBytes(StandardCharsets.UTF_8));
         System.out.println("✅ [정보성 가이드 저장 완료] (" + folderName + "): " + filePath.toAbsolutePath());
@@ -609,6 +637,48 @@ public class UniversalCurationPublisher {
         return false;
     }
 
+    // --- [픽사베이 API] 연관 이미지 검색 후 static/images/에 영구 저장 ---
+    public static List<String> downloadPixabayImages(String englishKeyword, String filePrefix, int count) {
+        List<String> savedPaths = new ArrayList<>();
+        if (PIXABAY_API_KEY.isEmpty()) return savedPaths;
+
+        try {
+            String encoded = java.net.URLEncoder.encode(englishKeyword, "UTF-8");
+            String apiUrl = "https://pixabay.com/api/?key=" + PIXABAY_API_KEY
+                    + "&q=" + encoded
+                    + "&image_type=photo&orientation=horizontal&category=computer&safesearch=true&per_page=" + Math.max(count, 3);
+
+            Request request = new Request.Builder().url(apiUrl).get().build();
+            try (Response response = client.newCall(request).execute()) {
+                if (!response.isSuccessful() || response.body() == null) return savedPaths;
+
+                JsonObject res = JsonParser.parseString(response.body().string()).getAsJsonObject();
+                com.google.gson.JsonArray hits = res.getAsJsonArray("hits");
+                if (hits == null || hits.size() == 0) return savedPaths;
+
+                File imgDir = new File("static/images");
+                if (!imgDir.exists()) imgDir.mkdirs();
+
+                for (int i = 0; i < hits.size() && savedPaths.size() < count; i++) {
+                    String imgUrl = hits.get(i).getAsJsonObject().get("webformatURL").getAsString();
+                    String fileName = filePrefix + "-" + (i + 1) + ".jpg";
+                    Path targetPath = Paths.get("static/images", fileName);
+
+                    Request imgReq = new Request.Builder().url(imgUrl).get().build();
+                    try (Response imgRes = client.newCall(imgReq).execute()) {
+                        if (imgRes.isSuccessful() && imgRes.body() != null) {
+                            Files.write(targetPath, imgRes.body().bytes());
+                            savedPaths.add("/images/" + fileName);
+                        }
+                    }
+                }
+            }
+        } catch (Exception e) {
+            System.out.println("⚠️ 픽사베이 이미지 다운로드 에러: " + e.getMessage());
+        }
+        return savedPaths;
+    }
+
     // --- [5] 메인 루프 ---
     public static void main(String[] args) {
         CategoryRule[] rules = {
@@ -656,14 +726,14 @@ public class UniversalCurationPublisher {
                     globalKeyword = todayRule.keyword;
                 }
 
-                // 1. 글로벌 정보성 가이드 발행
+                // 1. 글로벌 정보성 가이드 발행 (맨 뒤에 todayRule.keyword 추가)
                 String globalReview = generateAiInfoGuide(globalKeyword, false);
-                saveInfoGuideMarkdown(globalKeyword, globalReview, "global", false, globalKeyword);
+                saveInfoGuideMarkdown(globalKeyword, globalReview, "global", false, globalKeyword, todayRule.keyword);
 
-                // 2. 국내(Korea) 정보성 가이드 발행
+                // 2. 국내(Korea) 정보성 가이드 발행 (맨 뒤에 todayRule.keyword 추가)
                 String koreaKeyword = todayRule.keywordKr + " 고장 증상 해결 및 관리 팁";
                 String koreaReview = generateAiInfoGuide(koreaKeyword, true);
-                saveInfoGuideMarkdown(koreaKeyword, koreaReview, "korea", true, todayRule.keywordKr);
+                saveInfoGuideMarkdown(koreaKeyword, koreaReview, "korea", true, todayRule.keywordKr, todayRule.keyword);
 
             } else {
                 System.out.println("🛍️ [오늘은 상품 큐레이션 발행일] 테마: " + todayRule.keyword + " / " + todayRule.keywordKr);
@@ -689,5 +759,6 @@ public class UniversalCurationPublisher {
             e.printStackTrace();
             System.exit(1);
         }
+
     }
 }
