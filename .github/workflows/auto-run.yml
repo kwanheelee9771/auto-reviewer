@@ -63,13 +63,15 @@ jobs:
           git checkout gradlew || true
           
           # 삭제된 파일 및 새로 생성된 파일 모두 강제 추적
-          git add -A -f content/ static/ public/
+          git add -A -f content/ public/
+          if [ -d "static" ]; then git add -A -f static/; fi
           
           git stash
           git pull origin main --rebase
           git stash pop || true
           
           # 깃풀(Pull) 이후 다시 한번 꼼꼼하게 강제 추적
-          git add -A -f content/ static/ public/
+          git add -A -f content/ public/
+          if [ -d "static" ]; then git add -A -f static/; fi
           
           git diff --quiet && git diff --staged --quiet || (git commit -m "Auto-generate curation post and build site" && git push origin main)
