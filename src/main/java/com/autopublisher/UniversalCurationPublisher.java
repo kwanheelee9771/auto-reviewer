@@ -51,14 +51,16 @@ public class UniversalCurationPublisher {
             .connectTimeout(30, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).writeTimeout(60, TimeUnit.SECONDS).build();
 
     static class CategoryRule {
-        String keyword;       // 글로벌(영문) 검색어
-        String keywordKr;     // 한국(국문) 검색어
+        String keyword;       // 글로벌(영문) 본문/상품 검색어
+        String keywordKr;     // 한국(국문) 본문/상품 검색어
+        String imageKeyword;  // 픽사베이 이미지 전용 검색어
         String minPriceKrw;
         List<String> excludeWords;
 
-        public CategoryRule(String keyword, String keywordKr, String minPriceKrw, String... excludeWords) {
+        public CategoryRule(String keyword, String keywordKr, String imageKeyword, String minPriceKrw, String... excludeWords) {
             this.keyword = keyword;
             this.keywordKr = keywordKr;
+            this.imageKeyword = imageKeyword;
             this.minPriceKrw = minPriceKrw;
             this.excludeWords = Arrays.asList(excludeWords);
         }
@@ -707,13 +709,13 @@ public class UniversalCurationPublisher {
     // --- [5] 메인 루프 ---
     public static void main(String[] args) {
         CategoryRule[] rules = {
-                new CategoryRule("Portable Power Station", "캠핑용 인산철 파워뱅크", "100000", "bag", "cover", "adapter", "cable"),
-                new CategoryRule("Wireless CarPlay Adapter", "안드로이드오토 무선 카플레이 동글", "30000", "cable", "mount", "case"),
-                new CategoryRule("Robot Vacuum Cleaner", "올인원 로봇청소기", "150000", "mop", "brush", "dust bag", "battery"),
-                new CategoryRule("Air Purifier", "원룸 펫 공기청정기", "100000", "filter", "diffuser", "humidifier", "heater"),
-                new CategoryRule("GaN Charger 100W", "접지형 100W 멀티 고속충전기", "30000", "cable", "case"),
-                new CategoryRule("Portable Monitor", "캠핑 노트북 듀얼 휴대용 모니터", "100000", "stand", "case", "film"),
-                new CategoryRule("Automatic Pet Feeder", "스테인리스 대용량 자동급식기", "40000", "filter", "bowl", "mat", "desiccant")
+                new CategoryRule("Portable Power Station", "캠핑용 인산철 파워뱅크", "power bank battery", "100000", "bag", "cover", "adapter", "cable"),
+                new CategoryRule("Wireless CarPlay Adapter", "안드로이드오토 무선 카플레이 동글", "car dashboard navigation", "30000", "cable", "mount", "case"),
+                new CategoryRule("Robot Vacuum Cleaner", "올인원 로봇청소기", "robot vacuum", "150000", "mop", "brush", "dust bag", "battery"),
+                new CategoryRule("Air Purifier", "원룸 펫 공기청정기", "air purifier", "100000", "filter", "diffuser", "humidifier", "heater"),
+                new CategoryRule("GaN Charger 100W", "접지형 100W 멀티 고속충전기", "usb charger cable", "30000", "cable", "case"),
+                new CategoryRule("Portable Monitor", "캠핑 노트북 듀얼 휴대용 모니터", "laptop external monitor", "100000", "stand", "case", "film"),
+                new CategoryRule("Automatic Pet Feeder", "스테인리스 대용량 자동급식기", "cat dog bowl", "40000", "filter", "bowl", "mat", "desiccant")
         };
 
         try {
@@ -751,14 +753,14 @@ public class UniversalCurationPublisher {
                     globalKeyword = todayRule.keyword;
                 }
 
-                // 1. 글로벌 정보성 가이드 발행 (맨 뒤에 todayRule.keyword 추가)
+                // 1. 글로벌 정보성 가이드 발행
                 String globalReview = generateAiInfoGuide(globalKeyword, false);
-                saveInfoGuideMarkdown(globalKeyword, globalReview, "global", false, globalKeyword, todayRule.keyword);
+                saveInfoGuideMarkdown(globalKeyword, globalReview, "global", false, globalKeyword, todayRule.imageKeyword);
 
-                // 2. 국내(Korea) 정보성 가이드 발행 (맨 뒤에 todayRule.keyword 추가)
+                // 2. 국내(Korea) 정보성 가이드 발행
                 String koreaKeyword = todayRule.keywordKr + " 고장 증상 해결 및 관리 팁";
                 String koreaReview = generateAiInfoGuide(koreaKeyword, true);
-                saveInfoGuideMarkdown(koreaKeyword, koreaReview, "korea", true, todayRule.keywordKr, todayRule.keyword);
+                saveInfoGuideMarkdown(koreaKeyword, koreaReview, "korea", true, todayRule.keywordKr, todayRule.imageKeyword);
 
             } else {
                 System.out.println("🛍️ [오늘은 상품 큐레이션 발행일] 테마: " + todayRule.keyword + " / " + todayRule.keywordKr);
