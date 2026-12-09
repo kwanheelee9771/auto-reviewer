@@ -638,23 +638,40 @@ public class UniversalCurationPublisher {
     }
 
     // --- [픽사베이 API] 연관 이미지 검색 후 static/images/에 영구 저장 ---
+    // --- [픽사베이 API] 연관 이미지 검색 후 static/images/에 영구 저장 ---
     public static List<String> downloadPixabayImages(String englishKeyword, String filePrefix, int count) {
         List<String> savedPaths = new ArrayList<>();
-        if (PIXABAY_API_KEY.isEmpty()) return savedPaths;
+        if (PIXABAY_API_KEY.isEmpty()) {
+            System.out.println("⚠️ [픽사베이 스킵] PIXABAY_API_KEY 환경변수가 비어 있습니다.");
+            return savedPaths;
+        }
+
+        String userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
         try {
             String encoded = java.net.URLEncoder.encode(englishKeyword, "UTF-8");
             String apiUrl = "https://pixabay.com/api/?key=" + PIXABAY_API_KEY
                     + "&q=" + encoded
-                    + "&image_type=photo&orientation=horizontal&category=computer&safesearch=true&per_page=" + Math.max(count, 3);
+                    + "&image_type=photo&orientation=horizontal&safesearch=true&per_page=" + Math.max(count, 3);
 
-            Request request = new Request.Builder().url(apiUrl).get().build();
+            Request request = new Request.Builder()
+                    .url(apiUrl)
+                    .header("User-Agent", userAgent)
+                    .get()
+                    .build();
+
             try (Response response = client.newCall(request).execute()) {
-                if (!response.isSuccessful() || response.body() == null) return savedPaths;
+                if (!response.isSuccessful() || response.body() == null) {
+                    System.out.println("⚠️ [픽사베이 API 오류] HTTP 상태 코드: " + response.code());
+                    return savedPaths;
+                }
 
                 JsonObject res = JsonParser.parseString(response.body().string()).getAsJsonObject();
                 com.google.gson.JsonArray hits = res.getAsJsonArray("hits");
-                if (hits == null || hits.size() == 0) return savedPaths;
+                if (hits == null || hits.size() == 0) {
+                    System.out.println("⚠️ [픽사베이 검색 결과 0건] 검색어: " + englishKeyword);
+                    return savedPaths;
+                }
 
                 File imgDir = new File("static/images");
                 if (!imgDir.exists()) imgDir.mkdirs();
@@ -664,11 +681,19 @@ public class UniversalCurationPublisher {
                     String fileName = filePrefix + "-" + (i + 1) + ".jpg";
                     Path targetPath = Paths.get("static/images", fileName);
 
-                    Request imgReq = new Request.Builder().url(imgUrl).get().build();
+                    Request imgReq = new Request.Builder()
+                            .url(imgUrl)
+                            .header("User-Agent", userAgent)
+                            .get()
+                            .build();
+
                     try (Response imgRes = client.newCall(imgReq).execute()) {
                         if (imgRes.isSuccessful() && imgRes.body() != null) {
                             Files.write(targetPath, imgRes.body().bytes());
                             savedPaths.add("/images/" + fileName);
+                            System.out.println("🖼️ [픽사베이 이미지 저장 완료] " + fileName);
+                        } else {
+                            System.out.println("⚠️ [픽사베이 이미지 다운로드 실패] HTTP " + imgRes.code() + " : " + imgUrl);
                         }
                     }
                 }
