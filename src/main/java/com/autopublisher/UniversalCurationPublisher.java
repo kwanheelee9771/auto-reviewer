@@ -709,7 +709,7 @@ public class UniversalCurationPublisher {
     // --- [5] 메인 루프 ---
     public static void main(String[] args) {
         CategoryRule[] rules = {
-                new CategoryRule("Portable Power Station", "캠핑용 인산철 파워뱅크", "power bank battery", "100000", "bag", "cover", "adapter", "cable"),
+                new CategoryRule("Portable Power Station", "캠핑용 인산철 파워뱅크", "power bank charging", "100000", "bag", "cover", "adapter", "cable"),
                 new CategoryRule("Wireless CarPlay Adapter", "안드로이드오토 무선 카플레이 동글", "car dashboard navigation", "30000", "cable", "mount", "case"),
                 new CategoryRule("Robot Vacuum Cleaner", "올인원 로봇청소기", "robot vacuum", "150000", "mop", "brush", "dust bag", "battery"),
                 new CategoryRule("Air Purifier", "원룸 펫 공기청정기", "air purifier", "100000", "filter", "diffuser", "humidifier", "heater"),
