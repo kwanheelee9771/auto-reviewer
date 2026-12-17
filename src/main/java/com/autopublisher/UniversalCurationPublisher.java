@@ -393,26 +393,31 @@ public class UniversalCurationPublisher {
     }
 
     // --- [3-B] AI 정보성 해결 가이드 작성 (애드센스 통과용 고밀도 스펙/트러블슈팅 강화) ---
-    public static String generateAiInfoGuide(String targetKeyword, boolean isKorean) throws Exception {
+    public static String generateAiInfoGuide(String targetKeyword, boolean isKorean, List<String> existingTitles) throws Exception {
         StringBuilder prompt = new StringBuilder();
+        String existingListStr = existingTitles.isEmpty() ? "(없음)" : String.join("\n- ", existingTitles);
+
         if (isKorean) {
-            prompt.append("당신은 10년 경력의 IT/테크 실무 엔지니어이자 하드웨어 리뷰어입니다. 다음 검색 키워드에 대해 독자의 문제를 실질적으로 해결하는 심층 기술 가이드를 마크다운으로 작성하세요.\n\n")
-                    .append("타겟 검색어: ").append(targetKeyword).append("\n\n")
+            prompt.append("당신은 10년 경력의 IT/테크 실무 엔지니어입니다. 아래 기기/주제와 관련해 독자의 문제를 해결하는 심층 기술 가이드를 마크다운으로 작성하세요.\n\n")
+                    .append("기본 제품군: ").append(targetKeyword).append("\n\n")
+                    .append("[이미 발행된 글 제목 목록 - 절대 중복 금지]\n- ").append(existingListStr).append("\n\n")
                     .append("[작성 지침]\n")
-                    .append("- 기준 연도: 반드시 2026년 기준 최신 OS/하드웨어 환경 기준으로 작성할 것.\n")
-                    .append("- 외부 쇼핑몰(쿠팡, 알리 등) 구매 링크나 특정 브랜드 홍보 문구는 절대 넣지 말 것.\n")
-                    .append("- 구성: 1. 핵심 원인 및 증상 진단 요약 / 2. 핵심 스펙 및 정상 동작 기준 비교표(반드시 Markdown 표 1개 이상 포함) / 3. 단계별 자가 해결 방법(전압, W, 규격 등 구체적 수치 포함) / 4. 예방 및 장기 관리 팁\n")
-                    .append("- 분량: 공백 포함 최소 2,200자 이상으로 깊이 있게 작성할 것.\n")
-                    .append("- 톤앤매너: 군더더기 없이 명확하고 실용적인 엔지니어링 블로그 스타일\n")
+                    .append("- 위 목록과 주제 및 각도가 겹치지 않는 **완전히 새로운 세부 주제** 1개를 직접 선정할 것 (예: 특정 고장 증상, 규격/수명 비교, 계절별 관리, 호환성 체크리스트, 전기요금/효율 분석 등).\n")
+                    .append("- **맨 첫 줄**은 반드시 `# 선정한 구체적인 한국어 제목 (2026)` 형식으로 작성하고, 둘째 줄부터 본문을 시작할 것.\n")
+                    .append("- 기준 연도: 반드시 2026년 기준.\n")
+                    .append("- 외부 쇼핑몰(쿠팡, 알리 등) 링크나 특정 브랜드 홍보 문구는 절대 넣지 말 것.\n")
+                    .append("- 구성: 1. 핵심 원인 및 진단 요약 / 2. 핵심 스펙 및 정상 동작 기준 비교표(Markdown 표 1개 이상 포함) / 3. 단계별 자가 해결 및 최적화 방법(구체적 수치 포함) / 4. 예방 및 장기 관리 팁\n")
+                    .append("- 분량: 공백 포함 최소 2,200자 이상\n")
                     .append("- 언어: 100% 자연스러운 한국어");
         } else {
-            prompt.append("You are a senior IT hardware engineer and tech support specialist. Write an authoritative, in-depth troubleshooting and optimization guide in Markdown based on the keyword below.\n\n")
-                    .append("Target Keyword: ").append(targetKeyword).append("\n\n")
+            prompt.append("You are a senior IT hardware engineer. Write an in-depth, unique technical guide in Markdown related to the product category below.\n\n")
+                    .append("Base Product Category: ").append(targetKeyword).append("\n\n")
+                    .append("[Already Published Titles - DO NOT DUPLICATE]\n- ").append(existingListStr).append("\n\n")
                     .append("[STRICT GUIDELINES]\n")
-                    .append("1. STRUCTURE: Root cause summary -> Technical spec & threshold comparison table (must include at least one Markdown table) -> Step-by-step actionable diagnostics with concrete metrics (voltage, wattage, protocols) -> Preventive maintenance.\n")
-                    .append("2. NO AFFILIATE / PROMO CONTENT: Do not include shopping links or sales pitches.\n")
-                    .append("3. HARDWARE / TECH FOCUSED: Keep it strictly practical, zero fluff. No unrelated wellness or diet talk.\n")
-                    .append("4. CURRENT YEAR: Strictly 2026. Minimum 1,200 words.\n")
+                    .append("1. Pick ONE completely new, specific sub-topic that does NOT overlap with any title above (e.g., specific error diagnosis, lifespan/spec comparison, seasonal storage, compatibility checklist, efficiency tuning).\n")
+                    .append("2. The VERY FIRST LINE must be `# Your Specific Catchy Technical Title (2026)`.\n")
+                    .append("3. Include at least one Markdown comparison table with concrete metrics (voltage, wattage, cycles, protocols).\n")
+                    .append("4. NO affiliate links or sales pitches. Strictly 2026. Minimum 1,200 words.\n")
                     .append("5. Language: Natural, technical English.");
         }
 
@@ -425,7 +430,7 @@ public class UniversalCurationPublisher {
 
         JsonObject jsonBody = new JsonObject();
         jsonBody.addProperty("model", "gpt-4o");
-        jsonBody.addProperty("temperature", 0.3);
+        jsonBody.addProperty("temperature", 0.5); // 약간의 다양성 확보를 위해 0.3 -> 0.5
         jsonBody.add("messages", messages);
 
         Request request = new Request.Builder()
@@ -441,18 +446,37 @@ public class UniversalCurationPublisher {
         }
     }
 
+
     // --- [4-B] 마크다운 파일 저장: 정보성 가이드 ---
     public static void saveInfoGuideMarkdown(String targetKeyword, String content, String folderName, boolean isKorean, String baseTheme, String englishKeyword) throws Exception {
         Date now = new Date();
         String dateFormatted = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX").format(now);
         String fileDatePrefix = new SimpleDateFormat("yyyy-MM-dd").format(now);
-        String safeName = targetKeyword.toLowerCase().replaceAll("[^a-z0-9가-힣]", "-").replaceAll("-+", "-");
+
+        // AI 응답 첫 줄에서 '# 제목' 추출 (없을 경우 기본 제목으로 폴백)
+        String title = isKorean
+                ? targetKeyword + " 자가 해결 및 관리 가이드 (2026)"
+                : "How to Fix & Optimize " + targetKeyword + " (2026 Practical Guide)";
+        String bodyContent = content.trim();
+
+        String[] lines = bodyContent.split("\n", 2);
+        if (lines.length > 0 && lines[0].startsWith("# ")) {
+            title = lines[0].substring(2).replace("\"", "").trim();
+            bodyContent = (lines.length > 1) ? lines[1].trim() : "";
+        }
+
+        // 파일명(safeName)은 고유 제목 기준으로 생성 (너무 길면 50자로 제한)
+        String safeName = title.toLowerCase().replaceAll("[^a-z0-9가-힣]", "-").replaceAll("-+", "-");
+        if (safeName.length() > 50) {
+            safeName = safeName.substring(0, 50);
+        }
+        safeName = safeName.replaceAll("^-+|-+$", "");
 
         // 픽사베이 이미지 최대 2장 다운로드 (파일명 충돌 방지를 위해 folderName 포함)
         List<String> images = downloadPixabayImages(englishKeyword, fileDatePrefix + "-" + folderName + "-" + safeName, 2);
 
         // 본문의 '## ' 소제목 섹션 끝에 다운로드한 이미지를 1장씩 자동 배치
-        String enrichedContent = content;
+        String enrichedContent = bodyContent;
         if (!images.isEmpty()) {
             String[] sections = enrichedContent.split("(?=\\n## )");
             StringBuilder sb = new StringBuilder();
@@ -461,7 +485,7 @@ public class UniversalCurationPublisher {
                 sb.append(sections[i]);
                 if ((i == 1 || i == 3) && imgIdx < images.size()) {
                     sb.append("\n\n![")
-                            .append(targetKeyword)
+                            .append(title)
                             .append("](")
                             .append(images.get(imgIdx++))
                             .append(")\n");
@@ -472,11 +496,6 @@ public class UniversalCurationPublisher {
 
         StringBuilder md = new StringBuilder();
         md.append("---\n");
-
-        String title = isKorean
-                ? targetKeyword + " 자가 해결 및 관리 가이드 (2026)"
-                : "How to Fix & Optimize " + targetKeyword + " (2026 Practical Guide)";
-
         md.append("title: \"").append(title).append("\"\n");
         md.append("date: ").append(dateFormatted).append("\n");
         md.append("categories: [\"").append(isKorean ? "테크 팁" : "Tech Tips").append("\"]\n");
@@ -486,10 +505,10 @@ public class UniversalCurationPublisher {
         }
         md.append("---\n\n");
 
-        // [수정 1] 원본 content 대신 이미지가 삽입된 enrichedContent 사용
+        // 이미지가 삽입된 enrichedContent 사용
         md.append(enrichedContent).append("\n");
 
-        // [수정 2] 승인 모드가 아닐 때만 하단 구분선(---)과 추천 장비 블록 출력
+        // 승인 모드가 아닐 때만 하단 구분선(---)과 추천 장비 블록 출력
         if (!ADSENSE_REVIEW_MODE) {
             md.append("\n---\n");
             String exactPostUrl = findExactCurationPostUrl(folderName, baseTheme);
@@ -518,7 +537,6 @@ public class UniversalCurationPublisher {
         File dir = new File("posts/" + folderName);
         if (!dir.exists()) dir.mkdirs();
 
-        // [수정 3] 상단에서 이미 선언한 safeName 그대로 재사용 (중복 선언 제거)
         Path filePath = Paths.get("posts/" + folderName, fileDatePrefix + "-guide-" + safeName + ".md");
         Files.write(filePath, md.toString().getBytes(StandardCharsets.UTF_8));
         System.out.println("✅ [정보성 가이드 저장 완료] (" + folderName + "): " + filePath.toAbsolutePath());
@@ -706,6 +724,36 @@ public class UniversalCurationPublisher {
         return savedPaths;
     }
 
+    private static List<String> getExistingGuideTitles(String folderName) {
+        List<String> titles = new ArrayList<>();
+        String[] checkDirs = {"content/posts/" + folderName, "posts/" + folderName};
+
+        for (String dirPath : checkDirs) {
+            File dir = new File(dirPath);
+            if (!dir.exists() || !dir.isDirectory()) continue;
+
+            File[] files = dir.listFiles((d, name) -> name.endsWith(".md") && name.contains("-guide-"));
+            if (files == null) continue;
+
+            for (File f : files) {
+                try {
+                    List<String> lines = Files.readAllLines(f.toPath(), StandardCharsets.UTF_8);
+                    for (String line : lines) {
+                        if (line.startsWith("title:")) {
+                            String t = line.replaceFirst("^title:\\s*", "").replace("\"", "").trim();
+                            if (!t.isEmpty() && !titles.contains(t)) {
+                                titles.add(t);
+                            }
+                            break;
+                        }
+                    }
+                } catch (Exception ignored) {}
+            }
+        }
+        return titles;
+    }
+
+
     // --- [5] 메인 루프 ---
     public static void main(String[] args) {
         CategoryRule[] rules = {
@@ -753,14 +801,13 @@ public class UniversalCurationPublisher {
                     globalKeyword = todayRule.keyword;
                 }
 
-                // 1. 글로벌 정보성 가이드 발행
-                String globalReview = generateAiInfoGuide(globalKeyword, false);
+                List<String> existingGlobalTitles = getExistingGuideTitles("global");
+                String globalReview = generateAiInfoGuide(globalKeyword, false, existingGlobalTitles);
                 saveInfoGuideMarkdown(globalKeyword, globalReview, "global", false, globalKeyword, todayRule.imageKeyword);
 
-                // 2. 국내(Korea) 정보성 가이드 발행
-                String koreaKeyword = todayRule.keywordKr + " 고장 증상 해결 및 관리 팁";
-                String koreaReview = generateAiInfoGuide(koreaKeyword, true);
-                saveInfoGuideMarkdown(koreaKeyword, koreaReview, "korea", true, todayRule.keywordKr, todayRule.imageKeyword);
+                List<String> existingKoreaTitles = getExistingGuideTitles("korea");
+                String koreaReview = generateAiInfoGuide(todayRule.keywordKr, true, existingKoreaTitles);
+                saveInfoGuideMarkdown(todayRule.keywordKr, koreaReview, "korea", true, todayRule.keywordKr, todayRule.imageKeyword);
 
             } else {
                 System.out.println("🛍️ [오늘은 상품 큐레이션 발행일] 테마: " + todayRule.keyword + " / " + todayRule.keywordKr);
