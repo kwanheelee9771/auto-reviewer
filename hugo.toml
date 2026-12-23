@@ -1,5 +1,5 @@
 baseURL = "https://tech-curator.info/"
-languageCode = 'ko-kr'
+locale = 'ko-kr'
 title = '가성비 큐레이션 Lab'
 theme = 'papermod'
 
