@@ -6,8 +6,30 @@
     <description>Recent content on 가성비 큐레이션 Lab</description>
     <generator>Hugo</generator>
     <language>ko-kr</language>
-    <lastBuildDate>Wed, 23 Dec 2026 05:12:03 +0000</lastBuildDate>
+    <lastBuildDate>Thu, 24 Dec 2026 02:57:39 +0000</lastBuildDate>
     <atom:link href="https://tech-curator.info/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>안드로이드오토 무선 카플레이 동글 신호 간섭 해결 및 최적화 가이드 (2026)</title>
+      <link>https://tech-curator.info/posts/korea/2026-12-24-guide-%EC%95%88%EB%93%9C%EB%A1%9C%EC%9D%B4%EB%93%9C%EC%98%A4%ED%86%A0-%EB%AC%B4%EC%84%A0-%EC%B9%B4%ED%94%8C%EB%A0%88%EC%9D%B4-%EB%8F%99%EA%B8%80-%EC%8B%A0%ED%98%B8-%EA%B0%84%EC%84%AD-%ED%95%B4%EA%B2%B0-%EB%B0%8F-%EC%B5%9C%EC%A0%81%ED%99%94-%EA%B0%80%EC%9D%B4%EB%93%9C-2026/</link>
+      <pubDate>Thu, 24 Dec 2026 02:57:39 +0000</pubDate>
+      <guid>https://tech-curator.info/posts/korea/2026-12-24-guide-%EC%95%88%EB%93%9C%EB%A1%9C%EC%9D%B4%EB%93%9C%EC%98%A4%ED%86%A0-%EB%AC%B4%EC%84%A0-%EC%B9%B4%ED%94%8C%EB%A0%88%EC%9D%B4-%EB%8F%99%EA%B8%80-%EC%8B%A0%ED%98%B8-%EA%B0%84%EC%84%AD-%ED%95%B4%EA%B2%B0-%EB%B0%8F-%EC%B5%9C%EC%A0%81%ED%99%94-%EA%B0%80%EC%9D%B4%EB%93%9C-2026/</guid>
+      <description>&lt;p&gt;안드로이드오토 무선 카플레이 동글은 차량 내에서 스마트폰과의 무선 연결을 통해 편리한 차량 내비게이션 및 미디어 스트리밍을 제공합니다. 그러나 무선 연결 특성상 신호 간섭 문제가 발생할 수 있습니다. 본 가이드에서는 신호 간섭의 주요 원인과 이를 해결하기 위한 방법을 제시합니다.&lt;/p&gt;
+&lt;h2 id=&#34;1-신호-간섭의-핵심-원인-및-진단-요약&#34;&gt;1. 신호 간섭의 핵심 원인 및 진단 요약&lt;/h2&gt;
+&lt;p&gt;무선 카플레이 동글의 신호 간섭은 다양한 요인에 의해 발생할 수 있습니다. 주요 원인은 다음과 같습니다:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;다수의 무선 기기 사용&lt;/strong&gt;: 차량 내부에서 다수의 블루투스 및 Wi-Fi 기기가 동시에 작동할 경우, 주파수 간섭이 발생할 수 있습니다.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;차량 내부 구조&lt;/strong&gt;: 금속 재질의 차량 구조물은 무선 신호를 차단하거나 약화시킬 수 있습니다.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;외부 전파 간섭&lt;/strong&gt;: 도심 지역에서는 주변의 Wi-Fi 네트워크나 기타 무선 신호가 간섭을 초래할 수 있습니다.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;&lt;img alt=&#34;안드로이드오토 무선 카플레이 동글 신호 간섭 해결 및 최적화 가이드 (2026)&#34; loading=&#34;lazy&#34; src=&#34;https://tech-curator.info/images/2026-12-24-korea-%EC%95%88%EB%93%9C%EB%A1%9C%EC%9D%B4%EB%93%9C%EC%98%A4%ED%86%A0-%EB%AC%B4%EC%84%A0-%EC%B9%B4%ED%94%8C%EB%A0%88%EC%9D%B4-%EB%8F%99%EA%B8%80-%EC%8B%A0%ED%98%B8-%EA%B0%84%EC%84%AD-%ED%95%B4%EA%B2%B0-%EB%B0%8F-%EC%B5%9C%EC%A0%81%ED%99%94-%EA%B0%80%EC%9D%B4%EB%93%9C-2026-1.jpg&#34;&gt;&lt;/p&gt;</description>
+    </item>
+    <item>
+      <title>Optimizing Audio Quality in Wireless CarPlay Adapters: A Technical Guide (2026)</title>
+      <link>https://tech-curator.info/posts/global/2026-12-24-guide-optimizing-audio-quality-in-wireless-carplay-adapt/</link>
+      <pubDate>Thu, 24 Dec 2026 02:57:32 +0000</pubDate>
+      <guid>https://tech-curator.info/posts/global/2026-12-24-guide-optimizing-audio-quality-in-wireless-carplay-adapt/</guid>
+      <description>&lt;p&gt;Wireless CarPlay adapters have revolutionized the in-car experience, offering seamless integration of Apple&amp;rsquo;s CarPlay without the need for a physical connection. While the convenience is undeniable, users often encounter issues with audio quality that can detract from the overall experience. This guide delves into the technical aspects of optimizing audio quality in wireless CarPlay adapters, providing detailed insights into the hardware and software considerations necessary for achieving the best sound performance.&lt;/p&gt;</description>
+    </item>
     <item>
       <title>캠핑용 인산철 파워뱅크 효율 최적화 및 계절별 유지 관리 가이드 (2026)</title>
       <link>https://tech-curator.info/posts/korea/2026-12-23-guide-%EC%BA%A0%ED%95%91%EC%9A%A9-%EC%9D%B8%EC%82%B0%EC%B2%A0-%ED%8C%8C%EC%9B%8C%EB%B1%85%ED%81%AC-%ED%9A%A8%EC%9C%A8-%EC%B5%9C%EC%A0%81%ED%99%94-%EB%B0%8F-%EA%B3%84%EC%A0%88%EB%B3%84-%EC%9C%A0%EC%A7%80-%EA%B4%80%EB%A6%AC-%EA%B0%80%EC%9D%B4%EB%93%9C-2026/</link>
